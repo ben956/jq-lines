@@ -2,7 +2,7 @@
 
 **Requires the [jq command-line tool](https://jqlang.org/download/) installed separately.**
 
-Find the records you need in a JSON Lines log without leaving VS Code. Type a jq filter in the sidebar, run it, then click a line number in **jq Results** to jump straight to the original record.
+Find the records you need in a JSON Lines log without leaving VS Code. Type a jq filter in the sidebar, run it, then click anywhere on a row in **jq Results** to highlight the original line in the editor above. Click the line number to move focus to the source and select the record.
 
 - Check jq syntax while you type, with line and column diagnostics.
 - Search 30 editable examples by task, field name or jq expression.
@@ -35,6 +35,12 @@ select(.event_type == "http")
 
 The sample returns **3 matches** on lines **2, 4 and 7**. To find the failed request on line 7, try `select(.http.status >= 400)`.
 
+## Filter history
+
+Click **History** or press **Alt+Down** (Option+Down on macOS) in the filter editor to browse recent filters. Type to see suggestions, with prefix matches first. Use the arrow keys and Enter to load a suggestion, or Escape to dismiss the list. Run the filter separately with **Cmd+Enter** or **Ctrl+Enter**.
+
+jq Lines saves the last 20 distinct filters that compiled when you ran them in this workspace. **Clear history** removes saved filters and leaves the current editor text in place.
+
 ## Filters
 
 Search the **jq cheat sheet** below the Run button by task, field name or jq syntax. Try **regex**, **src_ip** or **sort_by**. Click an example or press **Enter** in the search box to load the first visible match. Edit the field names for your data and run when ready. **Escape** clears the search.
@@ -44,6 +50,9 @@ Search the **jq cheat sheet** below the Run button by task, field name or jq syn
 | Show all records | `.` |
 | Match a source IP | `select(.src_ip == "192.0.2.10")` |
 | Find HTTP failures | `select(.event_type == "http" and .http.status >= 400)` |
+| Show only the source IP value | `.src_ip` |
+| Keep the field name | `{src_ip}` |
+| Show only HTTP status values | `select(.event_type == "http") \| .http.status` |
 | Show selected fields | `{timestamp, event_type, src_ip}` |
 | Show HTTP request paths | `select(.event_type == "http") \| .http.path` |
 
@@ -52,10 +61,11 @@ Use `select(condition)` to keep the matching records. A bare comparison like `.e
 ## Working with files
 
 - The sidebar follows active `.jsonl`, `.ndjson` and `.jsonlines` editors. **Pick File** also accepts logs and other files with one JSON value per line. Files of 32 MiB or more selected through the picker are read directly without opening a text editor.
+- Switching tabs keeps **jq Results** linked to the file you filtered. Click the filename in the results header to reopen the original file, or click a result to highlight its line. The sidebar shows which file the next run will use.
 - Saved files stream from disk. Unsaved editor content takes precedence. Run again after editing the source or filter. **Stop** cancels a running query.
 - Blank lines are ignored. The sidebar counts invalid JSON and per-record filter errors separately and links to the first five issues. Click a filter syntax diagnostic to move to the error.
 - Toggle wrapping, copy the displayed results as JSONL, or use **Open in Editor** to create an unsaved document. The source stays unchanged.
-- The last successfully compiled filter you run is stored in VS Code workspace state. **Recent** keeps up to eight filters for the current session. jq runs locally and receives the filter as a process argument.
+- jq runs locally and receives the filter as a process argument.
 
 ## Settings and limits
 

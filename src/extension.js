@@ -4,6 +4,7 @@ const vscode = require('vscode');
 const path = require('node:path');
 const fs = require('node:fs');
 const { randomBytes } = require('node:crypto');
+const { recentFilters } = require('./history');
 const { execute, inspectJq, JqInstallationError } = require('./jq');
 
 const { window: win, workspace, commands } = vscode;
@@ -18,31 +19,61 @@ function activate(context) {
   const add = item => context.subscriptions.push(item);
   const views = {};
   const exported = new Set();
-  let source, filter = context.workspaceState.get('filter', '.');
+  let history = recentFilters(context.workspaceState.get('history'), context.workspaceState.get('filter'));
+  let source, filter = history[0] || '.';
   let validation = { state: 'checking' }, status = { state: 'idle' };
-  let output, checker, job, debounce;
+  // The sidebar follows the active input. A running or completed query owns its own URI.
+  let resultSource, output, checker, job, debounce;
   let jq = { state: 'checking' }, probe, pending;
   let serial = 0;
-  const history = [];
+  const sourceHighlight = win.createTextEditorDecorationType({
+    isWholeLine: true,
+    backgroundColor: new vscode.ThemeColor('editor.findMatchHighlightBackground'),
+    overviewRulerColor: new vscode.ThemeColor('editorOverviewRuler.findMatchForeground')
+  });
+  add(sourceHighlight);
+  let highlighted;
+  function clearHighlight() {
+    if (highlighted && win.visibleTextEditors.includes(highlighted)) {
+      highlighted.setDecorations(sourceHighlight, []);
+    }
+    highlighted = undefined;
+  }
+  add(win.onDidChangeTextEditorSelection(event => {
+    if (event.textEditor === highlighted && event.kind) clearHighlight();
+  }));
+
+  function saveHistory(entries) {
+    history = entries;
+    void context.workspaceState.update('history', entries);
+    void context.workspaceState.update('filter', undefined);
+    update('filter');
+  }
 
   function post(name, data) {
     const view = views[name];
     if (view?.visible) void view.webview.postMessage(data);
   }
   function update(name) {
-    const file = source && { name: path.basename(source.fsPath), path: source.fsPath };
+    const describe = uri => uri && { name: path.basename(uri.fsPath), path: uri.fsPath };
+    const file = describe(source);
     const common = { type: 'state', file, status, serial };
+    if (resultSource && !same(resultSource, source)) {
+      common.resultFile = describe(resultSource);
+    }
     if (name !== 'results') {
       post('filter', { ...common, filter, validation, jq, platform: process.platform, history });
     }
     if (name !== 'filter' && views.results?.visible) {
-      post('results', { ...common, lines: output?.lines, text: output?.values.join('\n') });
+      post('results', { ...common, file: common.resultFile || file, lines: output?.lines, text: output?.values.join('\n') });
     }
   }
   function clear(note) {
+    clearHighlight();
     const interrupted = job && validation.state === 'checking';
     job?.abort();
     job = undefined;
+    resultSource = undefined;
     output = undefined;
     serial++;
     status = { state: 'idle', note };
@@ -50,9 +81,9 @@ function activate(context) {
   }
   function setSource(uri) {
     if (same(source, uri)) return;
-    clear();
+    if (!resultSource) clear();
     source = uri;
-    update();
+    update(resultSource ? 'filter' : undefined);
   }
   function follow(editor) {
     const doc = editor?.document;
@@ -152,7 +183,7 @@ function activate(context) {
     status = { state: 'running' };
     validation = { state: 'checking' };
     const started = Date.now();
-    const uri = source;
+    const uri = resultSource = source;
     const doc = workspace.textDocuments.find(d => same(d.uri, uri));
     const settings = config();
     const options = { filter, executable: jq.path, signal: ctrl.signal };
@@ -161,9 +192,7 @@ function activate(context) {
       await execute({ ...options, check: true, timeoutMs: 5000 });
       if (ctrl !== job) return;
       validation = { state: 'valid' };
-      history.splice(0, history.length, ...[filter, ...history.filter(f => f !== filter)].slice(0, 8));
-      void context.workspaceState.update('filter', filter);
-      update('filter');
+      saveHistory(recentFilters(history, filter));
       void commands.executeCommand('jqLines.results.focus', { preserveFocus: true });
       const fromBuffer = doc && (doc.isDirty || doc.isUntitled || (doc.encoding && doc.encoding !== 'utf8' && doc.encoding !== 'utf8bom'));
       if (uri.scheme === 'untitled' && !doc) throw new Error('The untitled document was closed. Pick a file.');
@@ -195,12 +224,23 @@ function activate(context) {
       }
     }
   }
-  async function reveal(line) {
-    if (!source) return;
-    const editor = await win.showTextDocument(source, { preview: false });
-    if (!line) return;
+  async function reveal(uri, line, preview = false) {
+    if (!uri) return;
+    const id = serial;
+    const visible = win.visibleTextEditors.find(e => same(e.document.uri, uri));
+    const viewColumn = visible?.viewColumn || win.tabGroups.all.find(group =>
+      group.tabs.some(tab => tab.input instanceof vscode.TabInputText && same(tab.input.uri, uri)))?.viewColumn;
+    const editor = (preview && visible) ||
+      await win.showTextDocument(uri, { viewColumn, preview: false, preserveFocus: preview });
+    if (!line || id !== serial) return;
+    clearHighlight();
     const row = editor.document.lineAt(Math.min(editor.document.lineCount, Math.max(1, line)) - 1);
-    editor.selection = new vscode.Selection(row.range.end, row.range.start);
+    if (preview) {
+      highlighted = editor;
+      editor.setDecorations(sourceHighlight, [row.range]);
+    } else {
+      editor.selection = new vscode.Selection(row.range.end, row.range.start);
+    }
     editor.revealRange(new vscode.Range(row.range.start, row.range.start),
       vscode.TextEditorRevealType.InCenterIfOutsideViewport);
   }
@@ -208,20 +248,24 @@ function activate(context) {
     if (data?.type === 'ready') return update(name);
     if (name === 'filter') {
       switch (data.type) {
+        case 'clearHistory': return saveHistory([]);
         case 'edit': return changeFilter(data.filter);
         case 'pick': return pick();
         case 'run': changeFilter(data.filter); return run();
         case 'stop': return stop();
-        case 'source': return reveal();
+        case 'source': return reveal(source);
         case 'retry': return checkInstallation();
         case 'install': return vscode.env.openExternal(vscode.Uri.parse('https://jqlang.org/download/'));
         case 'settings': return commands.executeCommand('workbench.action.openSettings', 'jqLines.executable');
       }
     }
-    if (!output || data.serial !== serial) return;
-    if (data.type === 'jump' && Number.isSafeInteger(data.line) &&
+    if (data.serial !== serial) return;
+    if (name === 'results' && data.type === 'source') return reveal(resultSource || source);
+    if (!output) return;
+    const preview = name === 'results' && data.type === 'preview';
+    if ((preview || data.type === 'jump') && Number.isSafeInteger(data.line) &&
       (output.lines.includes(data.line) || output.issues.some(issue => issue.line === data.line))) {
-      return reveal(data.line);
+      return reveal(resultSource, data.line, preview);
     }
     if (name !== 'results' || !output.values.length) return;
     if (data.type === 'copy') {
@@ -273,14 +317,19 @@ function activate(context) {
   add(win.onDidChangeActiveTextEditor(follow));
   add(workspace.onDidGrantWorkspaceTrust(checkInstallation));
   add(workspace.onDidChangeTextDocument(event => {
-    if (event.contentChanges.length && same(event.document.uri, source) && status.state !== 'idle') {
+    if (event.contentChanges.length && same(event.document.uri, resultSource)) {
       clear('Source changed. Run again to see results.');
       update();
     }
   }));
   add(workspace.onDidCloseTextDocument(doc => {
     exported.delete(doc);
-    if (doc.isUntitled && same(doc.uri, source)) setSource(undefined);
+    if (!doc.isUntitled) return;
+    if (same(doc.uri, resultSource)) {
+      clear('The untitled source was closed. Pick a file and run again.');
+      update();
+    }
+    if (same(doc.uri, source)) setSource(undefined);
   }));
   add(workspace.onDidChangeConfiguration(event => {
     if (event.affectsConfiguration('jqLines.executable')) checkInstallation();

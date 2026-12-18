@@ -1,7 +1,7 @@
 {
   "name": "jq-lines",
   "displayName": "jq Lines — JSONL & NDJSON Filter",
-  "version": "0.2.1",
+  "version": "0.3.4",
   "description": "Filter JSONL and NDJSON with live syntax checks, match counts and links to source lines. Requires jq installed separately.",
   "publisher": "ben956",
   "icon": "media/icon.png",

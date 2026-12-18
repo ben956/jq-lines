@@ -3,11 +3,13 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { bracketMatching, language } from '@codemirror/language';
 import { highlightCode } from '@lezer/highlight';
 import { $, send, editorExtensions, duration, warnings, summary, highlight } from './common';
+import { suggest } from '../src/history';
 import examples from './examples.json';
 
 let editor, running = false, lastHistory;
 function run() {
   if (!editor || running || $('run').disabled) return true;
+  showHistory(false);
   send('run', { filter: editor.state.doc.toString() });
   return true;
 }
@@ -17,11 +19,19 @@ function createEditor(filter) {
     extensions: [
       editorExtensions(true), history(), bracketMatching(), EditorView.lineWrapping,
       placeholder('select(.event_type == "http")'),
-      EditorView.contentAttributes.of({ 'aria-label': 'jq filter', spellcheck: 'false', autocapitalize: 'off' }),
+      EditorView.contentAttributes.of({ role: 'combobox', 'aria-label': 'jq filter',
+        'aria-controls': 'previous', 'aria-autocomplete': 'list', 'aria-expanded': 'false', spellcheck: 'false', autocapitalize: 'off' }),
+      EditorView.domEventHandlers({ keydown: historyKey }),
       keymap.of([{ key: 'Mod-Enter', run }, ...defaultKeymap, ...historyKeymap]),
       EditorView.updateListener.of(update => {
         if (update.docChanged) {
-          markExample(update.state.doc.toString());
+          const input = update.state.doc.toString();
+          markExample(input);
+          if (update.transactions.some(tr => tr.isUserEvent('input') || tr.isUserEvent('delete'))) {
+            showHistory(true, suggest(recent, input));
+          } else {
+            showHistory(false);
+          }
           if (!$('run').disabled) {
             $('syntax').dataset.kind = 'checking';
             $('syntax').textContent = 'Checking…';
@@ -135,12 +145,71 @@ $('findExample').onkeydown = event => {
   }
 };
 
-function showHistory(visible) {
-  $('previous').hidden = !visible;
-  $('history').setAttribute('aria-expanded', String(visible));
+let recent = [], selected = -1;
+function showHistory(visible, matches = recent) {
+  const open = visible && matches.length > 0;
+  selected = -1;
+  $('historyMenu').hidden = !open;
+  $('history').setAttribute('aria-expanded', String(open));
+  editor.contentDOM.setAttribute('aria-expanded', String(open));
+  editor.contentDOM.removeAttribute('aria-activedescendant');
+  $('previous').replaceChildren();
+  if (!open) return;
+  for (const filter of matches) {
+    const item = choice($('previous'), '', filter);
+    item.id = 'recent-' + $('previous').childElementCount;
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', 'false');
+    item.tabIndex = -1;
+  }
+  $('previous').scrollTop = 0;
 }
-
-$('history').onclick = () => showHistory($('previous').hidden);
+function historyKey(event) {
+  if (event.isComposing) return false;
+  if (event.altKey && event.key === 'ArrowDown' && recent.length) {
+    showHistory(true);
+    return true;
+  }
+  if ($('historyMenu').hidden || event.metaKey || event.ctrlKey || event.shiftKey) return false;
+  const items = $('previous').children;
+  if (event.key === 'Escape') {
+    showHistory(false);
+    return true;
+  }
+  if (event.key === 'Enter' && selected >= 0) {
+    items[selected].click();
+    return true;
+  }
+  if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return false;
+  items[selected]?.setAttribute('aria-selected', 'false');
+  const down = event.key === 'ArrowDown';
+  selected = selected < 0 ? (down ? 0 : items.length - 1) :
+    (selected + (down ? 1 : -1) + items.length) % items.length;
+  const active = items[selected];
+  active.setAttribute('aria-selected', 'true');
+  editor.contentDOM.setAttribute('aria-activedescendant', active.id);
+  active.scrollIntoView({ block: 'nearest' });
+  return true;
+}
+$('history').onclick = () => {
+  showHistory($('historyMenu').hidden);
+  editor.focus();
+};
+$('clearHistory').onclick = () => {
+  showHistory(false);
+  send('clearHistory');
+  editor.focus();
+};
+function dismissHistory(event) {
+  if (!editor || $('historyMenu').hidden || $('history').contains(event.target) ||
+      event.target.closest('#editor, #historyMenu')) return;
+  showHistory(false);
+}
+// Let a click on the cheat sheet finish before collapsing the list above it.
+document.addEventListener('click', dismissHistory);
+document.addEventListener('focusin', event => {
+  if (!event.target.closest('#sheet')) dismissHistory(event);
+});
 $('source').onclick = () => send('source');
 $('pick').onclick = () => send('pick');
 $('settings').onclick = $('jqVersion').onclick = () => send('settings');
@@ -178,14 +247,17 @@ function showInstallation(jq, platform) {
   }
 }
 
-function showStatus({status, serial}) {
+function showStatus({status, serial, resultFile}) {
   const {state, issues = []} = status;
   $('feedback').hidden = state === 'idle' && !status.note;
   $('summary').textContent = state === 'idle' ? status.note : summary(status);
   $('summary').dataset.kind = state === 'error' ? 'error' : status.count ? 'valid' : state;
   $('time').textContent = duration(status.elapsed);
-  $('hint').textContent = status.message || (status.count ? 'Click a result line number to jump to the source.' :
+  $('hint').textContent = status.message || (status.count ? 'Click a result to highlight its source line.' :
     state === 'done' && !warnings(status) ? 'Try a different filter or use . for all records.' : '');
+  if (resultFile) {
+    $('hint').textContent = (state === 'running' ? 'Filtering ' : 'Last run on ') + resultFile.path;
+  }
   const box = $('warnings');
   box.replaceChildren();
   if (!warnings(status)) return;
@@ -232,8 +304,8 @@ window.addEventListener('message', ({data}) => {
   if (lastHistory !== JSON.stringify(history)) {
     lastHistory = JSON.stringify(history);
     $('history').hidden = history.length === 0;
-    $('previous').replaceChildren();
-    for (const item of history) choice($('previous'), '', item);
+    recent = history;
+    showHistory(false);
   }
   showStatus(data);
 });

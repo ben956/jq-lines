@@ -46,9 +46,12 @@ button[aria-pressed=true], button[aria-expanded=true] { color: var(--vscode-fore
 #editor.error { border-color: var(--vscode-inputValidation-errorBorder, var(--bad)) }
 body .cm-editor { height: 100%; font-size: var(--vscode-editor-font-size, 13px); color: var(--vscode-editor-foreground); outline: none !important }
 body .cm-scroller { overflow: auto; font-family: var(--mono); line-height: 1.55; scrollbar-color: var(--vscode-scrollbarSlider-background) transparent }
-body .cm-content { caret-color: var(--vscode-editorCursor-foreground, currentColor) }
 body .cm-line { padding: 0 9px }
-#editor .cm-content { padding: 8px 0; color: var(--vscode-input-foreground) }
+/* Scope to the filter so CodeMirror's default black caret cannot override the VS Code theme. */
+#editor .cm-content {
+  padding: 8px 0; color: var(--vscode-input-foreground); cursor: text;
+  caret-color: var(--vscode-editorCursor-foreground, var(--vscode-input-foreground, currentColor));
+}
 body .cm-matchingBracket { background: var(--vscode-editorBracketMatch-background) !important; outline: 1px solid var(--vscode-editorBracketMatch-border) }
 .validation { margin: 6px 0 10px; font-size: 12px; color: var(--dim); overflow-wrap: anywhere }
 #jqVersion { padding: 0 3px; margin-right: -3px; max-width: 45%; white-space: normal }
@@ -79,6 +82,7 @@ body .cm-matchingBracket { background: var(--vscode-editorBracketMatch-backgroun
 .issue { display: block; margin-top: 4px }
 #sheet, #sheetBody { display: flex; flex-direction: column; flex: 1; min-height: 0 }
 #sheet { border-top: 1px solid var(--line); min-height: 190px }
+main:has(#historyMenu:not([hidden])) + #sheet:not(:has(#sheetBody[hidden])) { min-height: 110px }
 #sheet:has(#sheetBody[hidden]) { min-height: 34px }
 #sheetToggle {
   flex: none; padding: 8px 12px 8px 7px; justify-content: flex-start;
@@ -120,10 +124,21 @@ body .cm-matchingBracket { background: var(--vscode-editorBracketMatch-backgroun
 .choices { display: flex; gap: 2px; flex-direction: column; margin: 0 -6px }
 .choices button { min-width: 0; white-space: normal; flex-direction: column; align-items: start; text-align: left; gap: 3px; padding: 6px; font-size: 12px }
 .choices code { font: 12px/1.45 var(--mono); color: var(--vscode-textLink-foreground); overflow-wrap: anywhere; max-width: 100% }
-#previous { max-height: 165px; overflow: auto; padding: 0 0 6px }
+#historyMenu {
+  margin-top: 12px;
+  background: var(--vscode-editorSuggestWidget-background, var(--vscode-editor-background));
+  border: 1px solid var(--vscode-editorSuggestWidget-border, var(--line));
+  border-radius: 4px; font-size: 12px;
+}
+#historyMenu .row { padding: 5px 8px; flex-wrap: wrap; border-bottom: 1px solid var(--line) }
+#previous { margin: 0; max-height: clamp(82px, 100vh - 500px, 230px); overflow: auto; padding: 3px }
+#previous button { flex: none }
+#previous code { color: inherit; white-space: pre-wrap; max-height: 5.8em; overflow: hidden }
+#previous [aria-selected=true] { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground) }
 .panel { height: 100vh; display: flex; flex-direction: column; overflow: hidden }
 header { flex: none; border-bottom: 1px solid var(--line); padding: 4px 12px; gap: 13px; min-height: 36px; font-size: 12px }
 header #summary { flex-shrink: 0 }
+header #file { display: block; min-width: 0; white-space: nowrap }
 .actions { margin-left: auto; flex-shrink: 0; gap: 3px }
 #notice { color: var(--warn); font-size: 12px; padding: 4px 12px; border-bottom: 1px solid var(--line) }
 #empty { flex: 1; display: flex; justify-content: center; align-items: center; flex-direction: column; padding: 12px; gap: 9px; color: var(--dim); overflow-wrap: anywhere; text-align: center }

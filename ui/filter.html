@@ -27,9 +27,8 @@
     </div>
     <div class="filter-heading">
       <label class="label" for="editor">Filter</label>
-      <button class="quiet" id="history" aria-expanded="false" hidden><svg viewBox="0 0 16 16"><path d="M1.5 2v4h4M2 6a6 6 0 1 1 .7 5M8 4.5V8l2 1.5"/></svg>Recent</button>
+      <button class="quiet" id="history" title="Show recent filters (Alt+Down)" aria-controls="previous" aria-expanded="false" hidden><svg viewBox="0 0 16 16"><path d="M1.5 2v4h4M2 6a6 6 0 1 1 .7 5M8 4.5V8l2 1.5"/></svg>History ▾</button>
     </div>
-    <div id="previous" class="choices" hidden></div>
     <div id="editor"></div>
     <div class="row validation">
       <div id="syntax" role="status"></div>
@@ -40,6 +39,10 @@
       <div class="row"><span id="summary"></span><span id="time" class="muted"></span></div>
       <div id="hint" class="muted"></div>
       <div id="warnings"></div>
+    </div>
+    <div id="historyMenu" hidden>
+      <div class="row"><span class="label">Recent filters</span><button class="link" id="clearHistory">Clear history</button></div>
+      <div id="previous" class="choices" role="listbox" aria-label="Recent filters"></div>
     </div>
   </main>
   <section id="sheet" aria-labelledby="sheetTitle">

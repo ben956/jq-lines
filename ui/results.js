@@ -28,6 +28,18 @@ function render({lines, text, serial: id}) {
       EditorView.contentAttributes.of({tabindex: '0', 'aria-label': 'Filtered JSON Lines'}),
       wrapping.of(wrapMode()), search({top: true}), keymap.of([...searchKeymap, ...defaultKeymap]),
       highlightActiveLine(), highlightActiveLineGutter(),
+      EditorView.domEventHandlers({
+        click(event, view) {
+          if (event.button !== 0 || event.detail > 1 || event.shiftKey || event.metaKey ||
+              event.ctrlKey || event.altKey || !view.dom.ownerDocument.getSelection()?.isCollapsed) return false;
+          const row = event.target.closest('.cm-line');
+          if (!row) return false;
+          // Wrapped fragments and projected values still belong to one logical result.
+          const index = view.state.doc.lineAt(view.posAtDOM(row)).number - 1;
+          send('preview', { line: lines[index], serial: id });
+          return false;
+        }
+      }),
       lineNumbers({
         formatNumber: number => String(lines[number - 1] || number),
         domEventHandlers: {
@@ -57,7 +69,9 @@ window.addEventListener('message', ({data}) => {
   $('summary').textContent = summary(status);
   $('summary').dataset.kind = hasOutput ? 'valid' : status.state;
   $('file').textContent = file?.name || '';
-  $('file').title = file?.path || '';
+  $('file').disabled = !file;
+  $('file').title = file ? 'Open source file — ' + file.path : '';
+  $('file').onclick = () => send('source', { serial: data.serial });
   $('time').textContent = duration(status.elapsed);
   $('notice').hidden = !warnings(status);
   $('notice').textContent = warnings(status);
