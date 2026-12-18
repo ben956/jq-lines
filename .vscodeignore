@@ -2,6 +2,7 @@
 node_modules/**
 test/**
 ui/*.js
+ui/examples.json
 package-lock.json
 .gitignore
 **/*.map

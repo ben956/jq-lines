@@ -8,7 +8,7 @@ export const send = (type, data = {}) => api.postMessage({ type, ...data });
 export const nonce = document.currentScript.nonce;
 const dark = document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast');
 const color = (light, night) => dark ? night : light;
-const highlight = HighlightStyle.define([
+export const highlight = HighlightStyle.define([
   { tag: tags.propertyName, color: color('#0451a5', '#9cdcfe') },
   { tag: tags.string, color: color('#a31515', '#ce9178') },
   { tag: tags.number, color: color('#098658', '#b5cea8') },

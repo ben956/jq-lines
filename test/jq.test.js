@@ -2,7 +2,19 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { execFileSync } = require('node:child_process');
 const { join } = require('node:path');
-const { execute, findJq } = require('../src/jq');
+const { execute, findJq, inspectJq, JqInstallationError } = require('../src/jq');
+
+test('detects the installed jq version using a configured path in restricted mode', async () => {
+  const bin = findJq();
+  const info = await inspectJq({ executable: bin, restricted: true });
+  assert.equal(info.path, bin);
+  assert.equal('jq-' + info.version, execFileSync(bin, ['--version'], { encoding: 'utf8' }).trim());
+});
+test('missing and unrelated executables produce setup errors', async () => {
+  await assert.rejects(inspectJq({ executable: join(__dirname, 'absent') }), JqInstallationError);
+  await assert.rejects(inspectJq({ executable: process.execPath }), /Expected a jq version/);
+});
+
 const sample = join(__dirname, '..', 'examples', 'events.jsonl');
 
 test('matches records in a JSONL file and keeps their original line numbers', async () => {

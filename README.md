@@ -1,15 +1,43 @@
 # jq Lines
 
-Filter JSON Lines (JSONL) and NDJSON files with jq in VS Code. The sidebar checks syntax as you type. Run the filter to see the match count and inspect records in the **jq Results** panel at the bottom. Click any result's line number to jump to the original record.
+**Requires the [jq command-line tool](https://jqlang.org/download/) installed separately.**
+
+Find the records you need in a JSON Lines log without leaving VS Code. Type a jq filter in the sidebar, run it, then click a line number in **jq Results** to jump straight to the original record.
+
+- Check jq syntax while you type, with line and column diagnostics.
+- Search 30 editable examples by task, field name or jq expression.
+- Stream saved files from disk or query unsaved editor changes.
+- See which records failed to parse while keeping results from valid lines.
+- Copy results as JSONL or open them in a new editor.
+
+## Requirements
+
+Use VS Code 1.96 or newer on desktop. Install jq on the machine running the extension. For WSL, SSH or a dev container, install it in that environment.
+
+| Platform | Terminal command |
+| --- | --- |
+| macOS with Homebrew | `brew install jq` |
+| Windows with WinGet | `winget install jqlang.jq` |
+| Debian or Ubuntu | `sudo apt-get install jq` |
+
+Run `jq --version` to verify the installation. Open **jq Lines** and click **Check again** if prompted. The sidebar shows the detected version under the filter. If jq remains unavailable, click **Set jq path** and enter the absolute path in `jqLines.executable` in User Settings.
 
 ## Try it
 
-1. In VS Code, run **Extensions: Install from VSIX...** from the Command Palette and choose the supplied `.vsix` file. The extension needs a local installation of jq.
-2. Open `examples/events.jsonl` from the source folder. Click the filter icon in the editor title bar or run **jq Lines: Open Filter**.
-3. Choose **HTTP events** in the sidebar or type `select(.event_type == "http")`. The syntax check runs as you type. Click **Run Filter** or press **Cmd+Enter** on macOS or **Ctrl+Enter** on Windows or Linux.
-4. The sample returns **3 matches** on lines **2, 4 and 7**. Click a result line number to jump to that source record. Try `select(.event_type == "ftp")` to see **No matches**.
+1. Open a `.jsonl` or `.ndjson` file, or download the [sample event log](https://raw.githubusercontent.com/ben956/jq-lines/main/examples/events.jsonl).
+2. Click the filter icon in the editor title bar or run **jq Lines: Open Filter** from the Command Palette.
+3. Choose **HTTP events** from the **jq cheat sheet** or enter the filter below.
+4. Click **Run Filter** or press **Cmd+Enter** on macOS or **Ctrl+Enter** on Windows and Linux.
+
+```jq
+select(.event_type == "http")
+```
+
+The sample returns **3 matches** on lines **2, 4 and 7**. To find the failed request on line 7, try `select(.http.status >= 400)`.
 
 ## Filters
+
+Search the **jq cheat sheet** below the Run button by task, field name or jq syntax. Try **regex**, **src_ip** or **sort_by**. Click an example or press **Enter** in the search box to load the first visible match. Edit the field names for your data and run when ready. **Escape** clears the search.
 
 | Goal | jq filter |
 | --- | --- |
@@ -54,3 +82,7 @@ npm run package
 ```
 
 The tests exercise file and in-memory input, syntax checks, output limits, cancellation and source line mapping. The packaged extension uses VS Code's extension API and bundled CodeMirror components. Third-party license notices are in `ThirdPartyNotices.txt`.
+
+## Feedback
+
+[Report a bug or request a feature](https://github.com/ben956/jq-lines/issues). Include the jq filter and a small example with any sensitive data removed.

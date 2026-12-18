@@ -4,7 +4,7 @@ const vscode = require('vscode');
 const path = require('node:path');
 const fs = require('node:fs');
 const { randomBytes } = require('node:crypto');
-const { execute } = require('./jq');
+const { execute, inspectJq, JqInstallationError } = require('./jq');
 
 const { window: win, workspace, commands } = vscode;
 const config = () => workspace.getConfiguration('jqLines');
@@ -21,6 +21,7 @@ function activate(context) {
   let source, filter = context.workspaceState.get('filter', '.');
   let validation = { state: 'checking' }, status = { state: 'idle' };
   let output, checker, job, debounce;
+  let jq = { state: 'checking' }, probe, pending;
   let serial = 0;
   const history = [];
 
@@ -32,7 +33,7 @@ function activate(context) {
     const file = source && { name: path.basename(source.fsPath), path: source.fsPath };
     const common = { type: 'state', file, status, serial };
     if (name !== 'results') {
-      post('filter', { ...common, filter, validation, mac: process.platform === 'darwin', history });
+      post('filter', { ...common, filter, validation, jq, platform: process.platform, history });
     }
     if (name !== 'filter' && views.results?.visible) {
       post('results', { ...common, lines: output?.lines, text: output?.values.join('\n') });
@@ -63,18 +64,40 @@ function activate(context) {
     checker?.abort();
     checker = undefined;
   }
+  function checkInstallation() {
+    probe?.abort();
+    cancelCheck();
+    const ctrl = probe = new AbortController();
+    jq = { state: 'checking' };
+    validation = { state: 'checking' };
+    clear();
+    update();
+    pending = inspectJq({ ...jqOptions(), signal: ctrl.signal }).then(info => {
+      if (ctrl.signal.aborted) return;
+      jq = { state: 'ready', ...info };
+      check(0);
+    }, err => {
+      if (ctrl.signal.aborted) return;
+      jq = { state: 'missing', message: message(err) };
+      update('filter');
+    });
+    return pending;
+  }
   function check(delay = 240) {
     cancelCheck();
+    if (jq.state !== 'ready') return;
     validation = { state: 'checking' };
     update('filter');
     debounce = setTimeout(async () => {
       const ctrl = checker = new AbortController();
       try {
-        await execute({ filter, ...jqOptions(), check: true,
+        await execute({ filter, executable: jq.path, check: true,
           timeoutMs: 5000, signal: ctrl.signal });
         if (ctrl === checker) validation = { state: 'valid' };
       } catch (err) {
-        if (ctrl === checker) validation = diagnostic(err);
+        if (ctrl !== checker) return;
+        if (err instanceof JqInstallationError) return checkInstallation();
+        validation = diagnostic(err);
       } finally {
         if (ctrl === checker) {
           checker = undefined;
@@ -119,7 +142,10 @@ function activate(context) {
     update();
   }
   async function run() {
+    if (jq.state === 'checking') await pending;
+    if (jq.state !== 'ready') return;
     if (!source && !await pick()) return;
+    if (jq.state !== 'ready') return;
     clear();
     cancelCheck();
     const ctrl = job = new AbortController();
@@ -129,7 +155,7 @@ function activate(context) {
     const uri = source;
     const doc = workspace.textDocuments.find(d => same(d.uri, uri));
     const settings = config();
-    const options = { filter, ...jqOptions(), signal: ctrl.signal };
+    const options = { filter, executable: jq.path, signal: ctrl.signal };
     update();
     try {
       await execute({ ...options, check: true, timeoutMs: 5000 });
@@ -154,6 +180,7 @@ function activate(context) {
       };
     } catch (err) {
       if (ctrl !== job) return;
+      if (err instanceof JqInstallationError) return checkInstallation();
       if (validation.state === 'checking') {
         validation = diagnostic(err);
         status = { state: 'idle', note: 'Fix the filter to run it.' };
@@ -186,6 +213,8 @@ function activate(context) {
         case 'run': changeFilter(data.filter); return run();
         case 'stop': return stop();
         case 'source': return reveal();
+        case 'retry': return checkInstallation();
+        case 'install': return vscode.env.openExternal(vscode.Uri.parse('https://jqlang.org/download/'));
         case 'settings': return commands.executeCommand('workbench.action.openSettings', 'jqLines.executable');
       }
     }
@@ -242,7 +271,7 @@ function activate(context) {
   command('pick', async () => { await focus(); await pick(); });
   command('stop', stop);
   add(win.onDidChangeActiveTextEditor(follow));
-  add(workspace.onDidGrantWorkspaceTrust(() => { if (!job) check(0); }));
+  add(workspace.onDidGrantWorkspaceTrust(checkInstallation));
   add(workspace.onDidChangeTextDocument(event => {
     if (event.contentChanges.length && same(event.document.uri, source) && status.state !== 'idle') {
       clear('Source changed. Run again to see results.');
@@ -254,15 +283,11 @@ function activate(context) {
     if (doc.isUntitled && same(doc.uri, source)) setSource(undefined);
   }));
   add(workspace.onDidChangeConfiguration(event => {
-    if (event.affectsConfiguration('jqLines.executable')) {
-      clear();
-      check(0);
-      update('results');
-    }
+    if (event.affectsConfiguration('jqLines.executable')) checkInstallation();
   }));
-  add({ dispose() { cancelCheck(); job?.abort(); } });
+  add({ dispose() { probe?.abort(); cancelCheck(); job?.abort(); } });
   follow(win.activeTextEditor || win.visibleTextEditors.find(editor => isLines(editor.document)));
-  check(0);
+  checkInstallation();
 }
 
 module.exports = { activate };

@@ -1,0 +1,44 @@
+{
+  "Quick start": {
+    "HTTP events": "select(.event_type == \"http\")",
+    "Pick fields": "{timestamp, event_type, src_ip}",
+    "All records": ".",
+    "Read one field": ".src_ip",
+    "List field names": "keys"
+  },
+  "Filter records": {
+    "Match a source IP": "select(.src_ip == \"192.0.2.10\")",
+    "Exclude flow events": "select(.event_type != \"flow\")",
+    "DNS or alert events": "select(.event_type == \"dns\" or .event_type == \"alert\")",
+    "Check for a field": "select(has(\"http\"))",
+    "Require a non-null value": "select(.query != null)"
+  },
+  "Network logs": {
+    "HTTP errors (400 and up)": "select(.http.status >= 400)",
+    "GET requests from one IP": "select(.http.method == \"GET\" and .src_ip == \"192.0.2.10\")",
+    "Read nested HTTP status codes": ".http.status // empty",
+    "Flows over 2 KiB": "select(.event_type == \"flow\" and .bytes > 2048)",
+    "Alerts with severity 1 or 2": "select(.event_type == \"alert\" and (.severity == 1 or .severity == 2))"
+  },
+  "Text and regex": {
+    "DNS names containing a word": "select((.query // \"\") | contains(\"example\"))",
+    "HTTP paths starting with /v1": "select((.http.path // \"\") | startswith(\"/v1\"))",
+    "Match event types by regex": "select(.event_type | test(\"^(dns|http)$\"; \"i\"))",
+    "Uppercase event types": ".event_type | ascii_upcase",
+    "Split an IP into numbers": ".src_ip | split(\".\") | map(tonumber)"
+  },
+  "Reshape output": {
+    "Rename fields": "{type: .event_type, ip: .src_ip}",
+    "Remove a field": "del(.timestamp)",
+    "Give missing values a default": ".http.method // \"unknown\"",
+    "Add the source line number": ". + {line: input_line_number}",
+    "Format a text summary": "\"\\(.src_ip) → \\(.event_type)\""
+  },
+  "Arrays and objects": {
+    "Count fields per record": "keys | length",
+    "First key alphabetically": "keys[0]",
+    "One result per field": "to_entries[]",
+    "Sort field names by length": "keys | sort_by(length)",
+    "Collect unique string values": "[.[] | strings] | unique"
+  }
+}

@@ -1,12 +1,16 @@
 'use strict';
 
-const { spawn } = require('node:child_process');
+const { spawn, execFile } = require('node:child_process');
+const { promisify } = require('node:util');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
 
 const MAX_OUTPUT = 16 * 1024 * 1024;
 const MAX_FILTER = 24 * 1024;
+const runFile = promisify(execFile);
+
+class JqInstallationError extends Error {}
 
 function findJq(configured = '', restricted = false) {
   const name = process.platform === 'win32' ? 'jq.exe' : 'jq';
@@ -25,9 +29,26 @@ function findJq(configured = '', restricted = false) {
       if (fs.statSync(file).isFile()) return file;
     } catch { /* Try the next directory. */ }
   }
-  throw new Error(configured
+  throw new JqInstallationError(configured
     ? 'Cannot run ' + configured + '. Check the absolute path in jqLines.executable.'
-    : 'jq not found. Install jq or set jqLines.executable to its absolute path.');
+    : 'Install the jq command-line tool or select its path in User Settings.');
+}
+
+async function inspectJq({ executable, restricted, signal } = {}) {
+  const bin = findJq(executable, restricted);
+  let stdout;
+  try {
+    ({ stdout } = await runFile(bin, ['--version'], {
+      cwd: __dirname, windowsHide: true, timeout: 3000, killSignal: 'SIGKILL',
+      maxBuffer: 4096, signal
+    }));
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new JqInstallationError('Could not run ' + bin + ' --version. Check the installation and permissions.');
+  }
+  const match = /^jq-([\w.+-]+)$/.exec(stdout.trim());
+  if (!match) throw new JqInstallationError('Expected a jq version from ' + bin + '. Check the executable path.');
+  return { path: bin, version: match[1] };
 }
 
 // A named function isolates user code from the bookkeeping variables. Raw input
@@ -148,7 +169,7 @@ async function execute({ filter, file, text, executable, signal, check = false, 
     });
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', chunk => { if (stderr.length < 8000) stderr += chunk.slice(0, 8000); });
-    child.on('error', err => stop(err));
+    child.on('error', err => stop(new JqInstallationError(err.message)));
     child.stdin.on('error', err => {
       // A compile error, halt, or a cancelled run may close stdin first.
       if (err.code !== 'EPIPE' && err.code !== 'ECONNRESET') stop(err);
@@ -179,4 +200,4 @@ async function execute({ filter, file, text, executable, signal, check = false, 
   });
 }
 
-module.exports = { execute, findJq };
+module.exports = { execute, findJq, inspectJq, JqInstallationError };

@@ -9,6 +9,17 @@
 </head>
 <body class="sidebar">
   <main>
+    <section id="jqSetup" aria-labelledby="jqTitle" hidden>
+      <strong id="jqTitle">jq is required</strong>
+      <div id="jqProblem" role="status"></div>
+      <div id="jqPlatform" class="muted"></div>
+      <code id="jqCommand"></code>
+      <button id="install" class="link">Installation guide ↗</button>
+      <div class="actions">
+        <button id="retry" class="secondary">Check again</button>
+        <button id="settings" class="link">Set jq path</button>
+      </div>
+    </section>
     <div class="label">Source</div>
     <div class="file-row">
       <button class="file" id="source" disabled><span class="braces" aria-hidden="true">{}</span><span id="filename">No file selected</span></button>
@@ -20,19 +31,32 @@
     </div>
     <div id="previous" class="choices" hidden></div>
     <div id="editor"></div>
-    <div id="syntax" role="status"></div>
-    <button id="settings" class="link" hidden>Set jq executable</button>
-    <button id="run" class="primary"><svg id="play" viewBox="0 0 16 16"><path d="M4 2.5 13 8l-9 5.5Z" fill="currentColor"/></svg><span id="action">Run Filter</span><kbd id="key">Ctrl + Enter</kbd></button>
+    <div class="row validation">
+      <div id="syntax" role="status"></div>
+      <button id="jqVersion" class="quiet" hidden></button>
+    </div>
+    <button id="run" class="primary" disabled><svg id="play" viewBox="0 0 16 16"><path d="M4 2.5 13 8l-9 5.5Z" fill="currentColor"/></svg><span id="action">Run Filter</span><kbd id="key">Ctrl + Enter</kbd></button>
     <div id="feedback" role="status" hidden>
       <div class="row"><span id="summary"></span><span id="time" class="muted"></span></div>
       <div id="hint" class="muted"></div>
       <div id="warnings"></div>
     </div>
   </main>
-  <details open>
-    <summary class="label">Examples</summary>
-    <div id="examples" class="choices"></div>
-  </details>
+  <section id="sheet" aria-labelledby="sheetTitle">
+    <button id="sheetToggle" aria-expanded="true" aria-controls="sheetBody">
+      <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m5.5 3 5 5-5 5"/></svg>
+      <span class="label" id="sheetTitle">jq cheat sheet</span>
+      <span class="muted" id="exampleCount" aria-live="polite"></span>
+    </button>
+    <div id="sheetBody">
+      <div class="search">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.7"/><path d="m10 10 4.5 4.5"/></svg>
+        <input type="search" id="findExample" aria-label="Search jq examples" placeholder="Search examples or jq syntax" spellcheck="false" autocomplete="off">
+      </div>
+      <div id="examples"></div>
+      <div id="noExamples" class="muted" hidden>No examples found. Try “select”, “IP” or “keys”.</div>
+    </div>
+  </section>
   <script nonce="{{nonce}}" src="{{script}}"></script>
 </body>
 </html>
