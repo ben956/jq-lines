@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="{{policy}}">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="{{css}}">
+  <title>jq Results</title>
+</head>
+<body class="panel">
+  <header>
+    <strong id="summary" role="status">No results yet</strong>
+    <span id="file" class="muted"></span>
+    <span id="time" class="muted"></span>
+    <div class="actions">
+      <button class="quiet" id="wrap" title="Toggle word wrap" aria-label="Toggle word wrap" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M1.5 3h13m-13 4H12a2.5 2.5 0 1 1 0 5H9m2-2.5L8.5 12l2.5 2.5M1.5 11h4"/></svg></button>
+      <button class="quiet" id="copy" title="Copy all results as JSON Lines" aria-label="Copy all results" disabled><svg viewBox="0 0 16 16"><path d="M5.5 5.5h8v9h-8zM3 11.5H1.5v-10h8V3"/></svg><span>Copy</span></button>
+      <button class="quiet" id="open" title="Open results in a new editor" aria-label="Open in editor" disabled><svg viewBox="0 0 16 16"><path d="M13 9v5H2V3h5M9 2h5v5M14 2 7 9"/></svg><span>Open in Editor</span></button>
+    </div>
+  </header>
+  <div id="notice" hidden></div>
+  <section id="empty">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3H3v18h3M18 3h3v18h-3M7 7h10l-3.5 5v4l-3 1.8V12z"/></svg>
+    <div id="emptyText">Run a filter from the jq Lines sidebar.</div>
+  </section>
+  <main id="output" aria-label="jq output" hidden></main>
+  <script nonce="{{nonce}}" src="{{script}}"></script>
+</body>
+</html>

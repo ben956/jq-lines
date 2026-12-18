@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="{{policy}}">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="{{css}}">
+  <title>jq Lines</title>
+</head>
+<body class="sidebar">
+  <main>
+    <div class="label">Source</div>
+    <div class="file-row">
+      <button class="file" id="source" disabled><span class="braces" aria-hidden="true">{}</span><span id="filename">No file selected</span></button>
+      <button class="secondary" id="pick"><svg viewBox="0 0 16 16"><path d="M1.5 13.5v-11H6L8 5h6v2M1.5 13.5 4 7.5h11l-2.4 6z"/></svg>Pick File</button>
+    </div>
+    <div class="filter-heading">
+      <label class="label" for="editor">Filter</label>
+      <button class="quiet" id="history" aria-expanded="false" hidden><svg viewBox="0 0 16 16"><path d="M1.5 2v4h4M2 6a6 6 0 1 1 .7 5M8 4.5V8l2 1.5"/></svg>Recent</button>
+    </div>
+    <div id="previous" class="choices" hidden></div>
+    <div id="editor"></div>
+    <div id="syntax" role="status"></div>
+    <button id="settings" class="link" hidden>Set jq executable</button>
+    <button id="run" class="primary"><svg id="play" viewBox="0 0 16 16"><path d="M4 2.5 13 8l-9 5.5Z" fill="currentColor"/></svg><span id="action">Run Filter</span><kbd id="key">Ctrl + Enter</kbd></button>
+    <div id="feedback" role="status" hidden>
+      <div class="row"><span id="summary"></span><span id="time" class="muted"></span></div>
+      <div id="hint" class="muted"></div>
+      <div id="warnings"></div>
+    </div>
+  </main>
+  <details open>
+    <summary class="label">Examples</summary>
+    <div id="examples" class="choices"></div>
+  </details>
+  <script nonce="{{nonce}}" src="{{script}}"></script>
+</body>
+</html>

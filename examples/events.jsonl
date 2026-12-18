@@ -1,0 +1,8 @@
+{"timestamp":"2026-01-01T00:00:01Z","event_type":"dns","src_ip":"192.0.2.10","query":"docs.example.org"}
+{"timestamp":"2026-01-01T00:00:02Z","event_type":"http","src_ip":"192.0.2.10","http":{"method":"GET","path":"/docs","status":200}}
+{"timestamp":"2026-01-01T00:00:03Z","event_type":"flow","src_ip":"192.0.2.11","bytes":1798}
+{"timestamp":"2026-01-01T00:00:04Z","event_type":"http","src_ip":"192.0.2.11","http":{"method":"POST","path":"/events","status":201}}
+{"timestamp":"2026-01-01T00:00:05Z","event_type":"alert","src_ip":"192.0.2.15","severity":2}
+{"timestamp":"2026-01-01T00:00:06Z","event_type":"dns","src_ip":"192.0.2.12","query":"api.example.org"}
+{"timestamp":"2026-01-01T00:00:07Z","event_type":"http","src_ip":"192.0.2.12","http":{"method":"GET","path":"/v1/items","status":404}}
+{"timestamp":"2026-01-01T00:00:08Z","event_type":"flow","src_ip":"192.0.2.10","bytes":9033}

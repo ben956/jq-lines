@@ -1,0 +1,144 @@
+{
+  "name": "jq-lines",
+  "displayName": "jq Lines — JSONL & NDJSON Filter",
+  "version": "0.1.0",
+  "description": "Filter JSONL and NDJSON files with jq. Check syntax as you type, see match counts, and jump from results to the original lines.",
+  "publisher": "local-tools",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "jq",
+    "JSON Lines",
+    "JSONL",
+    "ndjson",
+    "filter"
+  ],
+  "main": "./src/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In Restricted Mode jq Lines ignores workspace settings and uses the system jq program or the executable selected in User Settings.",
+      "restrictedConfigurations": [
+        "jqLines.executable",
+        "jqLines.maxResults",
+        "jqLines.timeoutSeconds"
+      ]
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "jqLines.open",
+        "title": "Open Filter",
+        "category": "jq Lines",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "jqLines.run",
+        "title": "Run Filter",
+        "category": "jq Lines"
+      },
+      {
+        "command": "jqLines.pick",
+        "title": "Pick File",
+        "category": "jq Lines"
+      },
+      {
+        "command": "jqLines.stop",
+        "title": "Stop",
+        "category": "jq Lines"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "jqLines.open",
+          "when": "resourceExtname =~ /\\.(jsonl|ndjson|jsonlines)$/i || editorLangId == jsonl",
+          "group": "navigation@10"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "jq-lines-sidebar",
+          "title": "jq Lines",
+          "icon": "media/filter.svg"
+        }
+      ],
+      "panel": [
+        {
+          "id": "jq-lines-panel",
+          "title": "jq Results",
+          "icon": "media/filter.svg"
+        }
+      ]
+    },
+    "views": {
+      "jq-lines-sidebar": [
+        {
+          "id": "jqLines.filter",
+          "type": "webview",
+          "name": "Filter"
+        }
+      ],
+      "jq-lines-panel": [
+        {
+          "id": "jqLines.results",
+          "type": "webview",
+          "name": "jq Results"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "jq Lines",
+      "properties": {
+        "jqLines.executable": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to the jq executable. Leave blank to search PATH and common installation directories."
+        },
+        "jqLines.maxResults": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000,
+          "default": 10000,
+          "description": "Stop after this many results if there are more matches. The preview also has a 16 MiB limit."
+        },
+        "jqLines.timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600,
+          "default": 60,
+          "description": "Maximum run time per filter in seconds."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild ui/filter.js ui/results.js --bundle --outdir=media --minify --target=chrome120 --legal-comments=none",
+    "pretest": "npm run build",
+    "test": "node --test test/*.test.js",
+    "vscode:prepublish": "npm run build",
+    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
+    "@vscode/vsce": "^3.6.2",
+    "esbuild": "^0.28.2"
+  },
+  "private": true,
+  "license": "UNLICENSED"
+}
